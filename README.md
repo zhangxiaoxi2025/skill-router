@@ -85,14 +85,12 @@ Its job is simple:
 
 ## What it does
 
-- Discovers installed skills
-- Maintains a lightweight, router-derived capability index
+- Discovers installed skills and maintains a lightweight capability index
 - Routes tasks to the best matching installed skill
 - Prefers a **single strong skill** over unnecessary orchestration
-- Supports **small multi-stage chains** when the task genuinely requires them
+- Supports **small multi-stage chains** only when the task genuinely has stage boundaries
 - Uses native model fallback only for **low-risk general work**
-- Refuses to bluff on **high-risk or tool-dependent gaps**
-- Refreshes its index lazily instead of rescanning everything on every task
+- Surfaces **high-risk or tool-dependent gaps** instead of bluffing
 
 ---
 
@@ -112,14 +110,14 @@ On its own, it cannot turn a weak skill ecosystem into a strong one.
 
 To be useful in practice, it should sit on top of a minimal ecosystem with at least:
 
-1. **one planning skill** — for decomposition, sequencing, or task shaping
+1. **one planning skill** — for decomposition and sequencing
 2. **one general execution skill** — for straightforward end-to-end work
-3. **one investigation / browser skill** — for gathering context before routing or execution
+3. **one investigation / browser skill** — for gathering missing context
 
-A **parallel dispatch skill** is helpful, but not strictly required.
+A **parallel dispatch skill** helps, but is not required.
 
 In other words: `skill-router` is the traffic controller, not the construction crew.
-If the underlying ecosystem lacks planning, execution, or investigation coverage, the router can expose that gap clearly — but it cannot solve it by itself.
+It can expose ecosystem gaps clearly, but it cannot fill them by itself.
 
 ---
 
@@ -130,38 +128,36 @@ If one installed skill can do the job end-to-end, route there.
 No ceremony. No routing theater.
 
 ### 2. Narrow beats broad
-A precise specialist should beat a vague generalist when both technically match.
+Prefer the precise specialist over the vague generalist when both technically match.
 
 ### 3. Never fake high-risk capability
-If the task involves deployment, auth, browser automation, credentials, or other externally state-changing work, the router should surface the gap rather than improvise.
+For deployment, auth, browser automation, credentials, or other externally state-changing work, surface the gap rather than improvise.
 
 ### 4. Fall back only when the risk is low
-Explaining, summarizing, restructuring text, or giving light analysis is fine for native fallback.
+Explaining, summarizing, restructuring text, or light analysis is fine for native fallback.
 Production-impacting actions are not.
 
 ### 5. Refresh lazily
-The index should update when it matters, not on every turn.
+Update the index when it matters, not on every turn.
 
 ---
 
 ## How it works
 
-`skill-router` follows a simple decision flow:
-
 ### Step 1 — Classify the task
 - Did the user explicitly name a skill?
 - Is this low-risk general work?
 - Is this high-risk or tool-dependent?
-- Does it look like one task or multiple real stages?
+- Is this one task or several real stages?
 
-### Step 2 — Look up installed capabilities
-- Use the existing router-maintained capability index if it is fresh
+### Step 2 — Check installed capabilities
+- Use the current capability index if it is fresh
 - Refresh targeted entries when needed
 - Rebuild fully only when the index is missing, stale, corrupted, or explicitly requested
 
 ### Step 3 — Select candidates
-- Match task intent against each skill’s inferred strengths
-- Exclude skills whose out-of-scope area clearly conflicts
+- Match task intent against inferred skill strengths
+- Exclude skills whose out-of-scope areas clearly conflict
 - Prefer specific matches over generic ones
 
 ### Step 4 — Route or chain
@@ -171,7 +167,7 @@ The index should update when it matters, not on every turn.
 
 ### Step 5 — Handle gaps safely
 - **Low-risk gap** → explicit native fallback
-- **High-risk gap** → clear refusal to fake, plus optional safe partial help
+- **High-risk gap** → clear refusal to fake, with optional safe partial help
 
 ---
 
