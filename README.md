@@ -54,12 +54,12 @@ The agent now has to guess:
 `skill-router` handles the decision:
 
 - checks whether the user already named a skill
-- classifies the task by intent and risk
+- classifies the task by intent and risk — but always checks for skill matches FIRST
 - looks up the best installed skill(s)
 - routes directly when one skill is enough
 - chains up to 3 skills only when the task has real stage boundaries
-- falls back only for low-risk general tasks
-- clearly says **“no suitable skill exists”** for high-risk gaps
+- falls back only for low-risk general tasks when no skill matches
+- clearly says **”no suitable skill exists”** for high-risk gaps when no skill covers them
 
 Users get the benefit of a rich skill ecosystem **without needing to memorize or manage it manually**.
 
@@ -91,6 +91,7 @@ Its job is simple:
 - Supports **small multi-stage chains** only when the task genuinely has stage boundaries
 - Uses native model fallback only for **low-risk general work**
 - Surfaces **high-risk or tool-dependent gaps** instead of bluffing
+- Routes **project-review, architecture-review, and audit tasks** to specialist skills — not to performance tuners or native fallback
 
 ---
 
@@ -102,6 +103,7 @@ Its job is simple:
 - Does **not** require every installed skill to ship custom metadata files
 - Does **not** recommend new companion skills every time a gap appears
 - Does **not** add routing overhead when the user already named the right skill
+- Does **not** default "optimize" to "performance tune" — in existing-repo contexts, optimize means project-quality unless latency/throughput/memory/CPU is explicitly mentioned
 
 ## Minimal dependency ecosystem
 
@@ -146,9 +148,9 @@ Update the index when it matters, not on every turn.
 
 ### Step 1 — Classify the task
 - Did the user explicitly name a skill?
-- Is this low-risk general work?
-- Is this high-risk or tool-dependent?
-- Is this one task or several real stages?
+- Does any installed skill match? (check FIRST — always)
+- Is this high-risk and no skill covers it? → surface gap
+- Is this low-risk and no skill matches? → native fallback
 
 ### Step 2 — Check installed capabilities
 - Use the current capability index if it is fresh
@@ -159,6 +161,7 @@ Update the index when it matters, not on every turn.
 - Match task intent against inferred skill strengths
 - Exclude skills whose out-of-scope areas clearly conflict
 - Prefer specific matches over generic ones
+- When multiple skills match, rank by intent tier: explain < performance < audit < architecture/roadmap
 
 ### Step 4 — Route or chain
 - **One strong match** → route directly
@@ -166,8 +169,8 @@ Update the index when it matters, not on every turn.
 - **No suitable match** → handle the gap honestly
 
 ### Step 5 — Handle gaps safely
-- **Low-risk gap** → explicit native fallback
-- **High-risk gap** → clear refusal to fake, with optional safe partial help
+- **Low-risk gap** → signal `fallback_to: native_model` (downstream renders output)
+- **High-risk gap** → signal `gap_surface: true`, do not execute; offer safe partial help if possible
 
 ---
 
@@ -209,6 +212,22 @@ Result:
 - States that no installed skill safely covers this
 - Does **not** improvise
 
+### Review/optimize existing project
+> “帮我看看这个项目还有哪些可以优化”
+
+Result:
+- Recognized as tier 4 (project audit) — NOT tier 2 (performance tune)
+- Routes to project-review or architecture-review skill
+- Does NOT route to performance-optimizer (no perf keywords present)
+- Does NOT fall back to native model (code review / repo audit is not low-risk)
+
+### Optimize with explicit performance intent
+> “这个接口 latency 太高了，帮我优化一下”
+
+Result:
+- Recognized as tier 2 (performance tuning) via explicit perf keywords
+- Routes to performance-optimizer
+
 ---
 
 ## Capability index
@@ -226,12 +245,13 @@ Typical indexed fields include:
 - `name`
 - `description`
 - `good_for`
-- `not_for`
 - `typical_triggers`
 - `risk_level`
 - `specificity`
 - `last_seen`
 - `last_refreshed`
+
+`not_for` is not indexed in v1 — exclusions are handled via description-conflict detection instead.
 
 This keeps adoption friction low: existing skills do not need to be rewritten just to participate.
 
@@ -279,9 +299,12 @@ Use `skill-router` when:
 ## MVP constraints
 
 - Capability cards are **router-derived**, not skill-authored
-- Skill-to-skill chaining is **best-effort**, not backed by a formal inter-skill protocol
+- Skill-to-skill chaining uses a best-effort handover protocol: structured brief passed forward,
+  failure halts the chain, max 3 stages (no formal inter-skill contract in v1)
 - Candidate selection uses simple specificity and scope filtering, not a weighted scoring model
 - The capability index is **session-scoped** in v1
+- `not_for` exclusion lists are not indexed in v1; exclusions handled by description-conflict
+  detection instead
 
 ---
 
